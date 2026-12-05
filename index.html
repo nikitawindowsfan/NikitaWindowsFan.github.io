@@ -1294,6 +1294,22 @@ function getYouTubeId(url){
   }
   return null;
 }
+// Прямые ссылки (например, на GitHub Releases) отдаются без заголовка
+// Content-Type (обычно application/octet-stream). Chrome на этом обычно
+// проигрывает видео, подсмотрев формат по содержимому, а вот Firefox —
+// нет, ему нужен явный type у <source>, иначе он откажется проигрывать
+// с ошибкой "MIME-тип не найден". Поэтому определяем тип сами по расширению.
+function guessVideoMime(url){
+  const clean = url.split("?")[0].split("#")[0].toLowerCase();
+  const ext = clean.slice(clean.lastIndexOf(".") + 1);
+  const map = {
+    mp4: "video/mp4", m4v: "video/mp4",
+    webm: "video/webm",
+    ogv: "video/ogg", ogg: "video/ogg",
+    mov: "video/quicktime"
+  };
+  return map[ext] || "";
+}
 function renderVideos(){
   const list = siteData.videos || [];
   const el = document.getElementById("videoList");
@@ -1331,7 +1347,11 @@ function openVideoModal(idx){
     linkEl.href = v.url;
     linkEl.style.display = "inline-block";
   }else{
-    frameEl.innerHTML = `<video controls src="${escapeAttr(v.url)}"></video>`;
+    const mime = guessVideoMime(v.url);
+    frameEl.innerHTML = `<video controls playsinline preload="metadata">
+      <source src="${escapeAttr(v.url)}"${mime ? ` type="${mime}"` : ""}>
+      Браузер не смог воспроизвести видео. <a href="${escapeAttr(v.url)}" target="_blank" rel="noopener">Скачать файл</a>
+    </video>`;
     linkEl.style.display = "none";
   }
   document.getElementById("videoOverlay").classList.add("active");
